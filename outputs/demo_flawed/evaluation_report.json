@@ -1,0 +1,137 @@
+{
+  "suite": "pick_place_standard_v1",
+  "episodes": [
+    {
+      "scenario_name": "std_center_to_right",
+      "seed": 42,
+      "policy_name": "flawed_premature_grasp",
+      "backend_name": "kinematic_local",
+      "composite_score": 20.92,
+      "physics": {
+        "task_success": false,
+        "goal_position_error_m": 0.36193,
+        "grasp_achieved": false,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 0.0,
+        "trajectory_length_m": 20.4037,
+        "optimal_path_length_m": 0.9408,
+        "path_efficiency": 0.0461,
+        "trajectory_jerk_rms": 2699.749,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.0176,
+        "p95_control_latency_ms": 0.0268,
+        "steps_taken": 240,
+        "completion_time_s": 12.0
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 32.82,
+        "instruction_alignment": 22.0,
+        "approach_strategy": 20.49,
+        "motion_naturalness": 0.0,
+        "safety_awareness": 100.0,
+        "failure_category": "PREMATURE_GRASP",
+        "diagnosis_summary": "夹爪在距离物体较远时提前闭合（240 步），导致空抓失败。",
+        "improvement_suggestions": [
+          "增加末端位置收敛判据（dist < 0.025 m 且速度收敛）后再触发夹爪闭合。",
+          "轨迹 Jerk RMS 偏高（2699.7 m/s^3），建议加入梯形/S 曲线速度规划。"
+        ],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.61, -0.095, 0.373] grasped=False",
+          "step=48 t=2.45s eef=[0.509, -0.069, 0.089] grasped=False",
+          "step=96 t=4.85s eef=[0.511, -0.058, 0.089] grasped=False",
+          "step=144 t=7.25s eef=[0.51, -0.063, 0.089] grasped=False"
+        ]
+      }
+    },
+    {
+      "scenario_name": "std_center_to_right",
+      "seed": 43,
+      "policy_name": "flawed_premature_grasp",
+      "backend_name": "kinematic_local",
+      "composite_score": 20.45,
+      "physics": {
+        "task_success": false,
+        "goal_position_error_m": 0.37371,
+        "grasp_achieved": false,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 0.0,
+        "trajectory_length_m": 20.4263,
+        "optimal_path_length_m": 0.9545,
+        "path_efficiency": 0.0467,
+        "trajectory_jerk_rms": 2716.081,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.0183,
+        "p95_control_latency_ms": 0.0263,
+        "steps_taken": 240,
+        "completion_time_s": 12.0
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 32.8,
+        "instruction_alignment": 22.0,
+        "approach_strategy": 20.41,
+        "motion_naturalness": 0.0,
+        "safety_awareness": 100.0,
+        "failure_category": "PREMATURE_GRASP",
+        "diagnosis_summary": "夹爪在距离物体较远时提前闭合（240 步），导致空抓失败。",
+        "improvement_suggestions": [
+          "增加末端位置收敛判据（dist < 0.025 m 且速度收敛）后再触发夹爪闭合。",
+          "轨迹 Jerk RMS 偏高（2716.1 m/s^3），建议加入梯形/S 曲线速度规划。"
+        ],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.61, -0.098, 0.371] grasped=False",
+          "step=48 t=2.45s eef=[0.508, -0.077, 0.089] grasped=False",
+          "step=96 t=4.85s eef=[0.509, -0.072, 0.089] grasped=False",
+          "step=144 t=7.25s eef=[0.509, -0.069, 0.089] grasped=False"
+        ]
+      }
+    },
+    {
+      "scenario_name": "std_far_reach_diagonal",
+      "seed": 101,
+      "policy_name": "flawed_premature_grasp",
+      "backend_name": "kinematic_local",
+      "composite_score": 19.99,
+      "physics": {
+        "task_success": false,
+        "goal_position_error_m": 0.46932,
+        "grasp_achieved": false,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 0.0,
+        "trajectory_length_m": 24.8108,
+        "optimal_path_length_m": 1.0259,
+        "path_efficiency": 0.0414,
+        "trajectory_jerk_rms": 3320.397,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.0183,
+        "p95_control_latency_ms": 0.0261,
+        "steps_taken": 240,
+        "completion_time_s": 12.0
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 31.63,
+        "instruction_alignment": 22.0,
+        "approach_strategy": 15.73,
+        "motion_naturalness": 0.0,
+        "safety_awareness": 100.0,
+        "failure_category": "PREMATURE_GRASP",
+        "diagnosis_summary": "夹爪在距离物体较远时提前闭合（240 步），导致空抓失败。",
+        "improvement_suggestions": [
+          "增加末端位置收敛判据（dist < 0.025 m 且速度收敛）后再触发夹爪闭合。",
+          "轨迹 Jerk RMS 偏高（3320.4 m/s^3），建议加入梯形/S 曲线速度规划。"
+        ],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.673, -0.094, 0.355] grasped=False",
+          "step=48 t=2.45s eef=[0.563, -0.05, 0.147] grasped=False",
+          "step=96 t=4.85s eef=[0.563, -0.055, 0.147] grasped=False",
+          "step=144 t=7.25s eef=[0.559, -0.057, 0.147] grasped=False"
+        ]
+      }
+    }
+  ]
+}

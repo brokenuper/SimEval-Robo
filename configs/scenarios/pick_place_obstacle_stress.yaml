@@ -1,0 +1,37 @@
+suite_name: "pick_place_obstacle_stress_v1"
+description: "带桌面障碍物、感知噪声及端侧控制延迟的压力与场景复现测试集"
+default_backend: "kinematic_local"
+dt_sim: 0.0166666667
+dt_ctrl: 0.05
+max_episode_steps: 260
+sync_mode: "lockstep"
+
+scenarios:
+  - name: "obstacle_mid_table"
+    instruction: "Lift the red cube above the center barrier and place it on the right target zone without collision."
+    seeds: [7, 8]
+    object_init_pos: [0.48, -0.18, 0.025]
+    object_size: 0.05
+    goal_pos: [0.48, 0.18, 0.025]
+    goal_tolerance_m: 0.045
+    obstacles:
+      - name: "center_barrier"
+        center: [0.48, 0.0, 0.075]
+        size: [0.10, 0.08, 0.15]
+    perception_noise_std_m: 0.004
+    action_delay_steps: 1
+    domain_randomization:
+      pos_jitter_m: 0.01
+
+  - name: "high_noise_perception_stress"
+    instruction: "Pick up the cube under noisy RGB-D detection and transport smoothly to the goal."
+    seeds: [99]
+    object_init_pos: [0.52, -0.15, 0.025]
+    object_size: 0.05
+    goal_pos: [0.46, 0.16, 0.025]
+    goal_tolerance_m: 0.045
+    obstacles: []
+    perception_noise_std_m: 0.018
+    action_delay_steps: 1
+    domain_randomization:
+      pos_jitter_m: 0.01

@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+site/
+*.egg
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test and coverage artifacts
+.pytest_cache/
+.coveragegit add .
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Local environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Generated evaluation output (keep checked-in demo results)
+/outputs/latest/
+
+# ROS 2 / colcon build artifacts
+/ros2_ws/build/
+/ros2_ws/install/
+/ros2_ws/log/
+
+# CMake build output
+/cpp_bridge/build/
+/cmake-build-*/
+
+# Editors and operating systems
+.idea/
+.vscode/*
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+Desktop.ini

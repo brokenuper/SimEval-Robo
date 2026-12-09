@@ -1,0 +1,128 @@
+{
+  "suite": "pick_place_obstacle_stress_v1",
+  "episodes": [
+    {
+      "scenario_name": "obstacle_mid_table",
+      "seed": 7,
+      "policy_name": "baseline_ik_pick_place",
+      "backend_name": "kinematic_local",
+      "composite_score": 96.74,
+      "physics": {
+        "task_success": true,
+        "goal_position_error_m": 0.00122,
+        "grasp_achieved": true,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 100.0,
+        "trajectory_length_m": 1.3499,
+        "optimal_path_length_m": 1.1354,
+        "path_efficiency": 0.8411,
+        "trajectory_jerk_rms": 125.104,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.4477,
+        "p95_control_latency_ms": 0.5995,
+        "steps_taken": 131,
+        "completion_time_s": 6.55
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 97.63,
+        "instruction_alignment": 100.0,
+        "approach_strategy": 95.0,
+        "motion_naturalness": 94.39,
+        "safety_awareness": 100.0,
+        "failure_category": "SUCCESS",
+        "diagnosis_summary": "任务成功完成（目标误差 1.2 mm，路径效率 0.84，零碰撞）。",
+        "improvement_suggestions": [],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.629, 0.0, 0.383] grasped=False",
+          "step=26 t=1.35s eef=[0.484, -0.17, 0.211] grasped=False",
+          "step=48 t=2.45s eef=[0.483, -0.173, 0.025] grasped=True",
+          "step=52 t=2.65s eef=[0.484, -0.174, 0.048] grasped=True"
+        ]
+      }
+    },
+    {
+      "scenario_name": "obstacle_mid_table",
+      "seed": 8,
+      "policy_name": "baseline_ik_pick_place",
+      "backend_name": "kinematic_local",
+      "composite_score": 96.87,
+      "physics": {
+        "task_success": true,
+        "goal_position_error_m": 0.00146,
+        "grasp_achieved": true,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 100.0,
+        "trajectory_length_m": 1.3425,
+        "optimal_path_length_m": 1.135,
+        "path_efficiency": 0.8454,
+        "trajectory_jerk_rms": 122.655,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.4398,
+        "p95_control_latency_ms": 0.6489,
+        "steps_taken": 130,
+        "completion_time_s": 6.5
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 97.69,
+        "instruction_alignment": 100.0,
+        "approach_strategy": 95.0,
+        "motion_naturalness": 94.68,
+        "safety_awareness": 100.0,
+        "failure_category": "SUCCESS",
+        "diagnosis_summary": "任务成功完成（目标误差 1.5 mm，路径效率 0.85，零碰撞）。",
+        "improvement_suggestions": [],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.629, 0.0, 0.383] grasped=False",
+          "step=26 t=1.35s eef=[0.48, -0.166, 0.211] grasped=False",
+          "step=47 t=2.4s eef=[0.476, -0.168, 0.028] grasped=True",
+          "step=52 t=2.65s eef=[0.473, -0.171, 0.051] grasped=True"
+        ]
+      }
+    },
+    {
+      "scenario_name": "high_noise_perception_stress",
+      "seed": 99,
+      "policy_name": "baseline_ik_pick_place",
+      "backend_name": "kinematic_local",
+      "composite_score": 95.32,
+      "physics": {
+        "task_success": true,
+        "goal_position_error_m": 0.00301,
+        "grasp_achieved": true,
+        "grasp_drop_count": 0,
+        "grasp_stability_score": 100.0,
+        "trajectory_length_m": 1.2342,
+        "optimal_path_length_m": 0.9171,
+        "path_efficiency": 0.7431,
+        "trajectory_jerk_rms": 132.934,
+        "collision_count": 0,
+        "joint_limit_violations": 0,
+        "avg_control_latency_ms": 0.3941,
+        "p95_control_latency_ms": 0.605,
+        "steps_taken": 117,
+        "completion_time_s": 5.85
+      },
+      "ai_eval": {
+        "evaluator_mode": "heuristic_offline",
+        "overall_score": 97.44,
+        "instruction_alignment": 100.0,
+        "approach_strategy": 95.0,
+        "motion_naturalness": 93.45,
+        "safety_awareness": 100.0,
+        "failure_category": "SUCCESS",
+        "diagnosis_summary": "任务成功完成（目标误差 3.0 mm，路径效率 0.74，零碰撞）。",
+        "improvement_suggestions": [],
+        "keyframe_notes": [
+          "step=0 t=0.05s eef=[0.629, 0.0, 0.383] grasped=False",
+          "step=23 t=1.2s eef=[0.526, -0.15, 0.199] grasped=False",
+          "step=44 t=2.25s eef=[0.516, -0.143, 0.022] grasped=True",
+          "step=46 t=2.35s eef=[0.503, -0.134, 0.037] grasped=True"
+        ]
+      }
+    }
+  ]
+}

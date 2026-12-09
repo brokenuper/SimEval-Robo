@@ -1,0 +1,44 @@
+services:
+  sim-eval:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: simeval-robo:isaac4.2-ros2
+    container_name: simeval_robo_runner
+    runtime: nvidia
+    network_mode: host
+    environment:
+      - ACCEPT_EULA=Y
+      - PRIVACY_CONSENT=Y
+      - DISPLAY=${DISPLAY:-:0}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      - SIMEVAL_BACKEND=isaac_sim
+      - SIMEVAL_BRIDGE=ros2
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+    volumes:
+      - ..:/workspace/simeval_robo
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - isaac_cache:/isaac-sim/kit/cache:rw
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: ["simeval-run", "--suite", "configs/scenarios/pick_place_standard.yaml", "--backend", "isaac_sim"]
+
+  # Example decoupled algorithm container (non-invasive, talks only via ROS2/TCP)
+  agent-policy:
+    image: simeval-robo:isaac4.2-ros2
+    container_name: simeval_agent_aut
+    network_mode: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+    depends_on:
+      - sim-eval
+    command: ["python3", "-m", "simeval_robo.policies.cli_agent", "--bridge", "ros2"]
+
+volumes:
+  isaac_cache:

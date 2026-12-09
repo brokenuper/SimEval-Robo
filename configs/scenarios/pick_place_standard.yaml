@@ -1,0 +1,34 @@
+suite_name: "pick_place_standard_v1"
+description: "标准机械臂桌面抓取与放置基准测试集（含多目标位置与轻度传感噪声）"
+default_backend: "kinematic_local"
+dt_sim: 0.0166666667   # 60 Hz physics simulation
+dt_ctrl: 0.05          # 20 Hz algorithm control frequency
+max_episode_steps: 240 # 12 seconds @ 20 Hz control
+sync_mode: "lockstep"
+
+scenarios:
+  - name: "std_center_to_right"
+    instruction: "Pick up the red cube from the left side of the table and place it safely on the green target zone."
+    seeds: [42, 43]
+    object_init_pos: [0.48, -0.18, 0.025]
+    object_size: 0.05
+    goal_pos: [0.48, 0.18, 0.025]
+    goal_tolerance_m: 0.045
+    obstacles: []
+    perception_noise_std_m: 0.002
+    action_delay_steps: 0
+    domain_randomization:
+      pos_jitter_m: 0.015
+
+  - name: "std_far_reach_diagonal"
+    instruction: "Grasp the target block and transfer it diagonally to the target pad without dropping."
+    seeds: [101]
+    object_init_pos: [0.58, -0.20, 0.025]
+    object_size: 0.05
+    goal_pos: [0.40, 0.22, 0.025]
+    goal_tolerance_m: 0.045
+    obstacles: []
+    perception_noise_std_m: 0.003
+    action_delay_steps: 0
+    domain_randomization:
+      pos_jitter_m: 0.02
