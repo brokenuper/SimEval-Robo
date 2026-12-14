@@ -1,3 +1,3 @@
-"""SimEval-Robo: AI-metric-driven non-invasive robotic simulation & evaluation system."""
+"""SimEval-Robo：以 AI 为基础的评测指标、支持非侵入式算法交互的具身智能仿真评测系统。"""
 
 __version__ = "0.1.0"

@@ -1,4 +1,4 @@
-"""Metrics package exports."""
+"""评测指标引擎（物理指标 + AI 语义评测）包导出模块。"""
 
 from simeval_robo.metrics.ai_evaluator import (
     AIEvaluator,

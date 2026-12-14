@@ -1,62 +1,56 @@
-"""CLI entry point for SimEval-Robo evaluation runs."""
-
-from __future__ import annotations
+"""SimEval-Robo 命令行评测入口（对应 simeval-run 命令）。"""
 
 import argparse
-from pathlib import Path
+import os
 
 from simeval_robo.policies import BaselineIKPickPlacePolicy, FlawedPrematureGraspPolicy
 from simeval_robo.runner.suite_runner import run_evaluation_suite
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Run SimEval-Robo closed-loop simulation & AI evaluation.")
+def main():
+    parser = argparse.ArgumentParser(description="运行 SimEval-Robo 闭环仿真与 AI 混合评测。")
     parser.add_argument(
         "--suite",
         default="configs/scenarios/pick_place_standard.yaml",
-        help="Path to YAML scenario suite.",
+        help="YAML 场景测试集文件路径。",
     )
     parser.add_argument(
         "--policy",
         default="baseline",
         choices=["baseline", "flawed"],
-        help="Built-in decoupled policy to evaluate.",
+        help="选择内置解耦策略（ROS2 模式下策略由外部算法容器提供）。",
     )
     parser.add_argument(
         "--backend",
         default=None,
         choices=["kinematic_local", "isaac_sim"],
-        help="Override simulation backend.",
+        help="覆盖 YAML 中的默认仿真后端。",
     )
     parser.add_argument(
         "--bridge",
         default="local",
-        choices=["local", "socket"],
-        help="Non-invasive algorithm communication bridge.",
+        choices=["local", "socket", "ros2"],
+        help="非侵入式算法通信桥类型。",
     )
     parser.add_argument(
         "--ai-mode",
         default="auto",
         choices=["auto", "llm_judge", "heuristic_offline"],
-        help="AI semantic evaluator mode.",
+        help="AI 语义评测器模式。",
     )
     parser.add_argument(
         "--output-dir",
         default="outputs/latest",
-        help="Directory for evaluation_report.json, evaluation_report.md, and recordings.",
+        help="评测报告与失败录像的输出目录。",
     )
     parser.add_argument(
         "--save-all",
         action="store_true",
-        help="Save flight-recorder snapshots for all episodes (not only failures).",
+        help="保存所有回合的轨迹快照（默认仅保存失败回合）。",
     )
     args = parser.parse_args()
 
-    policy = (
-        BaselineIKPickPlacePolicy()
-        if args.policy == "baseline"
-        else FlawedPrematureGraspPolicy()
-    )
+    policy = BaselineIKPickPlacePolicy() if args.policy == "baseline" else FlawedPrematureGraspPolicy()
 
     reports = run_evaluation_suite(
         suite_path=args.suite,
@@ -68,7 +62,7 @@ def main() -> None:
         save_all_trajectories=args.save_all,
     )
 
-    print(f"Completed {len(reports)} episodes. Reports written to {Path(args.output_dir).resolve()}")
+    print(f"已完成 {len(reports)} 个评测回合，报告输出目录: {os.path.abspath(args.output_dir)}")
     for r in reports:
         status = "PASS" if r.physics.task_success else "FAIL"
         print(

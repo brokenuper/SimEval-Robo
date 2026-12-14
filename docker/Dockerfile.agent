@@ -1,0 +1,38 @@
+# Lightweight Decoupled Algorithm Under Test (AUT) Container (ROS2 Humble + Python + C++17)
+# Usage:
+#   docker compose -f docker/docker-compose.yml --profile agent build agent-policy
+#   docker compose -f docker/docker-compose.yml --profile agent run --rm agent-policy
+
+FROM ros:humble-ros-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=humble
+ENV PYTHONUNBUFFERED=1
+
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list \
+    && sed -i 's|http://packages.ros.org/ros2/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ros2/ubuntu|g; s/deb-src//g' /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true \
+    && apt-get update && apt-get install -y --no-install-recommends \
+    python3-pip \
+    build-essential \
+    cmake \
+    ros-humble-sensor-msgs \
+    ros-humble-geometry-msgs \
+    ros-humble-std-msgs \
+    ros-humble-rosgraph-msgs \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace/simeval_robo
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+COPY cpp_bridge/ ./cpp_bridge/
+COPY docker/entrypoint.sh /entrypoint.sh
+
+RUN chmod +x /entrypoint.sh \
+    && pip3 install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple --upgrade pip \
+    && pip3 install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -e . \
+    && cmake -S cpp_bridge -B /opt/simeval_cpp_build \
+    && cmake --build /opt/simeval_cpp_build -j"$(nproc)" \
+    && ln -sf /opt/simeval_cpp_build/example_agent /usr/local/bin/simeval-cpp-agent
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["bash"]

@@ -1,61 +1,43 @@
-"""Base contracts for non-invasive algorithm policies and communication bridges."""
-
-from __future__ import annotations
+"""非侵入式算法策略（AgentPolicy）与通信桥（AlgorithmBridge）基础契约。"""
 
 from abc import ABC, abstractmethod
 import numpy as np
 
-from simeval_robo.backends.base import SimBackend
-from simeval_robo.core.types import (
-    AgentObservation,
-    ControlAction,
-    EpisodeTrajectory,
-    GroundTruthState,
-    ScenarioConfig,
-)
-
 
 class AgentPolicy(ABC):
-    """Pure algorithm interface (Algorithm Under Test).
+    """被测算法（Algorithm Under Test）的纯接口定义。
 
-    Policies only ever see serialized AgentObservation messages and emit ControlAction
-    commands; they never import or reference SimBackend directly.
+    策略仅接收 AgentObservation 并返回 ControlAction，不直接依赖任何仿真后端实例。
     """
 
-    name: str = "unnamed_policy"
+    name = "unnamed_policy"
 
-    def reset(self, instruction: str = "") -> None:
-        """Reset internal algorithm state at the start of an episode."""
+    def reset(self, instruction=""):
+        """回合开始时重置算法内部状态。"""
         return None
 
     @abstractmethod
-    def act(self, obs: AgentObservation) -> ControlAction:
-        """Compute one control action from the current sensor observation."""
+    def act(self, obs):
+        """根据当前观测帧计算单步控制指令。"""
 
 
 class AlgorithmBridge(ABC):
-    """Decoupled bridge driving closed-loop interaction between SimBackend and an external policy."""
+    """驱动仿真后端与解耦算法进行闭环交互的通信桥抽象基类。"""
 
     @abstractmethod
-    def run_episode(
-        self,
-        backend: SimBackend,
-        scenario: ScenarioConfig,
-        policy: AgentPolicy,
-        record_snapshots: bool = True,
-    ) -> EpisodeTrajectory:
-        """Execute a full closed-loop episode and return the recorded trajectory."""
+    def run_episode(self, backend, scenario, policy, record_snapshots=True):
+        """运行单个完整评测回合，返回记录好的 EpisodeTrajectory。"""
+
+    def close(self):
+        """释放通信桥持有的网络或 ROS2 节点资源。"""
+        return None
 
 
-def check_episode_completion(
-    gt: GroundTruthState,
-    scenario: ScenarioConfig,
-    stable_counter: int,
-    required_stable_steps: int = 8,
-) -> tuple[bool, int, str]:
-    """Check whether object has reached goal and remained stably released."""
+def check_episode_completion(gt, scenario, stable_counter, required_stable_steps=8):
+    """判断物体是否已稳定放置到目标区域：需松开夹爪、落入容差内且连续保持若干步。"""
     dist_goal = float(np.linalg.norm(np.asarray(gt.object_pos) - np.asarray(gt.goal_pos)))
-    if (not gt.is_grasped) and dist_goal <= scenario.goal_tolerance_m and gt.gripper_opening > 0.5:
+    is_released_at_goal = (not gt.is_grasped) and dist_goal <= scenario.goal_tolerance_m and gt.gripper_opening > 0.5
+    if is_released_at_goal:
         stable_counter += 1
         if stable_counter >= required_stable_steps:
             return True, stable_counter, "goal_reached_stable"

@@ -3,9 +3,10 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: simeval-robo:isaac4.2-ros2
+      network: host
+    image: simeval-robo:isaac4.5-ros2
     container_name: simeval_robo_runner
-    runtime: nvidia
+    ipc: host
     network_mode: host
     environment:
       - ACCEPT_EULA=Y
@@ -16,10 +17,22 @@ services:
       - SIMEVAL_BRIDGE=ros2
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=localhost,127.0.0.1
+      - http_proxy=${HTTP_PROXY:-}
+      - https_proxy=${HTTPS_PROXY:-}
+      - no_proxy=localhost,127.0.0.1
     volumes:
       - ..:/workspace/simeval_robo
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
-      - isaac_cache:/isaac-sim/kit/cache:rw
+      - isaac_cache_kit:/isaac-sim/kit/cache:rw
+      - isaac_cache_ov:/root/.cache/ov:rw
+      - isaac_cache_pip:/root/.cache/pip:rw
+      - isaac_cache_gl:/root/.cache/nvidia/GLCache:rw
+      - isaac_cache_compute:/root/.nv/ComputeCache:rw
+      - isaac_logs:/root/.nvidia-omniverse/logs:rw
+      - isaac_data:/root/.local/share/ov/data:rw
     deploy:
       resources:
         reservations:
@@ -27,18 +40,50 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    command: ["simeval-run", "--suite", "configs/scenarios/pick_place_standard.yaml", "--backend", "isaac_sim"]
+    command:
+      - simeval-run
+      - --suite
+      - configs/scenarios/pick_place_standard.yaml
+      - --backend
+      - isaac_sim
+      - --bridge
+      - ros2
+      - --output-dir
+      - outputs/isaac_ros2_eval
 
-  # Example decoupled algorithm container (non-invasive, talks only via ROS2/TCP)
+  # Lightweight decoupled algorithm container (non-invasive, talks only via ROS2/TCP)
   agent-policy:
-    image: simeval-robo:isaac4.2-ros2
+    profiles: ["agent"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.agent
+      network: host
+    image: simeval-robo:agent-ros2
     container_name: simeval_agent_aut
+    ipc: host
     network_mode: host
     environment:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+    volumes:
+      - ..:/workspace/simeval_robo
     depends_on:
       - sim-eval
-    command: ["python3", "-m", "simeval_robo.policies.cli_agent", "--bridge", "ros2"]
+    command:
+      - python3
+      - -m
+      - simeval_robo.policies.cli_agent
+      - --bridge
+      - ros2
+      - --policy
+      - baseline
+      - --idle-timeout
+      - "8.0"
 
 volumes:
-  isaac_cache:
+  isaac_cache_kit:
+  isaac_cache_ov:
+  isaac_cache_pip:
+  isaac_cache_gl:
+  isaac_cache_compute:
+  isaac_logs:
+  isaac_data:

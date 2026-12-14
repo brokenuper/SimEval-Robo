@@ -1,46 +1,34 @@
-"""Layer 2: AI-based semantic behavior evaluator & failure-taxonomy attribution engine.
+"""Layer 2 AI 语义行为评测与失败根因归因引擎。
 
-Supports:
-  1. `llm_judge`: Calls an OpenAI-compatible / Gemini LLM API using extracted trajectory
-     keyframes and physics telemetry.
-  2. `heuristic_offline`: Deterministic, reproducible offline rubric & root-cause classifier
-     for CI pipelines and air-gapped environments without external API keys.
+支持两种评测模式：
+  1. llm_judge：调用 OpenAI 兼容 / Gemini 模型接口，结合关键帧与物理指标输出结构化评审。
+  2. heuristic_offline：无 API Key 或离线 CI 环境下的确定性规则推理引擎，输出完全一致的 Schema。
 """
-
-from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional
 import numpy as np
 
-from simeval_robo.core.types import (
-    AIEvaluationResult,
-    EpisodeTrajectory,
-    FailureCategory,
-    PhysicsMetrics,
-)
+from simeval_robo.core.types import AIEvaluationResult, FailureCategory
 
 
-def extract_keyframe_summary(trajectory: EpisodeTrajectory) -> List[Dict[str, Any]]:
-    """Select semantic keyframes (Start, Pre-Grasp, Grasp/Mid, Peak-Lift, Place/End) for AI review."""
+def extract_keyframe_summary(trajectory):
+    """按等分节点 + 首次抓取帧 + 首次碰撞帧抽取关键帧摘要，供 AI 评审使用。"""
     records = trajectory.records
     if not records:
         return []
 
     n = len(records)
-    candidate_indices = sorted(
-        {
-            0,
-            max(0, n // 5),
-            max(0, (2 * n) // 5),
-            max(0, (3 * n) // 5),
-            max(0, (4 * n) // 5),
-            n - 1,
-        }
-    )
+    candidate_indices = [
+        0,
+        n // 5,
+        (2 * n) // 5,
+        (3 * n) // 5,
+        (4 * n) // 5,
+        n - 1,
+    ]
 
-    # Also include first grasp frame and first collision frame if present
+    # 补充首个成功抓取帧与首个碰撞事件帧，便于归因分析
     for r in records:
         if r.ground_truth.is_grasped:
             candidate_indices.append(r.step_idx)
@@ -50,7 +38,7 @@ def extract_keyframe_summary(trajectory: EpisodeTrajectory) -> List[Dict[str, An
             candidate_indices.append(r.step_idx)
             break
 
-    keyframes: List[Dict[str, Any]] = []
+    keyframes = []
     for idx in sorted(set(candidate_indices)):
         if idx >= n:
             continue
@@ -72,35 +60,29 @@ def extract_keyframe_summary(trajectory: EpisodeTrajectory) -> List[Dict[str, An
 
 
 class AIEvaluator:
-    """Hybrid AI semantic evaluator with LLM-as-a-Judge + deterministic offline mode."""
+    """混合 AI 语义评测器（支持在线 LLM-as-a-Judge 与离线确定性回退）。"""
 
-    def __init__(
-        self,
-        mode: str = "auto",
-        model: str = "gpt-4o-mini",
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-    ) -> None:
+    def __init__(self, mode="auto", model="gpt-4o-mini", api_key=None, base_url=None):
         self.requested_mode = mode
         self.model = model
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
         self.base_url = base_url or os.environ.get("OPENAI_BASE_URL") or None
 
-    def evaluate(self, trajectory: EpisodeTrajectory, physics: PhysicsMetrics) -> AIEvaluationResult:
-        use_llm = (
-            self.requested_mode == "llm_judge"
-            or (self.requested_mode == "auto" and bool(self.api_key))
+    def evaluate(self, trajectory, physics):
+        """对单条轨迹执行语义评分与失败归因。"""
+        use_llm = self.requested_mode == "llm_judge" or (
+            self.requested_mode == "auto" and bool(self.api_key)
         )
         if use_llm and self.api_key:
             try:
                 return self._evaluate_via_llm(trajectory, physics)
-            except Exception:
-                # Safe fallback to offline evaluator if API call fails
-                pass
+            except Exception as exc:
+                print(f"[AIEvaluator] LLM 评审调用失败，回退至离线评测: {exc}")
         return self._evaluate_offline(trajectory, physics)
 
-    def _evaluate_via_llm(self, trajectory: EpisodeTrajectory, physics: PhysicsMetrics) -> AIEvaluationResult:
-        from openai import OpenAI  # type: ignore
+    def _evaluate_via_llm(self, trajectory, physics):
+        """调用外部 LLM API 获取结构化 JSON 评审结果。"""
+        from openai import OpenAI
 
         keyframes = extract_keyframe_summary(trajectory)
         prompt_payload = {
@@ -152,21 +134,21 @@ class AIEvaluator:
             motion_naturalness=float(data.get("motion_naturalness", 50.0)),
             safety_awareness=float(data.get("safety_awareness", 50.0)),
             failure_category=FailureCategory(data.get("failure_category", FailureCategory.SUCCESS.value)),
-            diagnosis_summary=str(data.get("diagnosis_summary", "")),
-            improvement_suggestions=[str(x) for x in data.get("improvement_suggestions", [])],
-            keyframe_notes=[str(x) for x in data.get("keyframe_notes", [])],
+            diagnosis_summary=data.get("diagnosis_summary", ""),
+            improvement_suggestions=list(data.get("improvement_suggestions", [])),
+            keyframe_notes=list(data.get("keyframe_notes", [])),
         )
 
-    def _evaluate_offline(self, trajectory: EpisodeTrajectory, physics: PhysicsMetrics) -> AIEvaluationResult:
+    def _evaluate_offline(self, trajectory, physics):
+        """离线确定性启发式评测：根据轨迹物理特征与阶段规则给出多维评分和失败归因。"""
         records = trajectory.records
         keyframes = extract_keyframe_summary(trajectory)
 
-        # Inspect semantic indicators across records
+        # 统计提前闭爪、IK 残差峰值、感知误差峰值及方向反转震荡次数
         premature_closes = 0
         max_ik_res = 0.0
         max_perception_err = 0.0
         min_obj_dist = float("inf")
-        max_lift_z = 0.0
         oscillation_steps = 0
 
         for idx, rec in enumerate(records):
@@ -177,27 +159,32 @@ class AIEvaluator:
 
             dist = float(np.linalg.norm(eef - obj))
             min_obj_dist = min(min_obj_dist, dist)
-            max_lift_z = max(max_lift_z, float(obj[2]))
             max_ik_res = max(max_ik_res, gt.ik_residual_m)
             max_perception_err = max(max_perception_err, float(np.linalg.norm(det - obj)))
 
             if (not gt.is_grasped) and rec.action.gripper_target < 0.35 and dist > 0.07:
                 premature_closes += 1
 
+            # 连续两步位移夹角大于 120 度（cos < -0.5）视为一次往复震荡
             if idx >= 2:
-                v1 = eef - np.asarray(records[idx - 1].ground_truth.eef_pos)
-                v0 = np.asarray(records[idx - 1].ground_truth.eef_pos) - np.asarray(
-                    records[idx - 2].ground_truth.eef_pos
-                )
-                if np.linalg.norm(v1) > 0.004 and np.linalg.norm(v0) > 0.004:
-                    cos_sim = float(np.dot(v1, v0) / (np.linalg.norm(v1) * np.linalg.norm(v0)))
+                prev_eef = np.asarray(records[idx - 1].ground_truth.eef_pos)
+                prev2_eef = np.asarray(records[idx - 2].ground_truth.eef_pos)
+                v1 = eef - prev_eef
+                v0 = prev_eef - prev2_eef
+                n1 = float(np.linalg.norm(v1))
+                n0 = float(np.linalg.norm(v0))
+                if n1 > 0.004 and n0 > 0.004:
+                    cos_sim = float(np.dot(v1, v0) / (n1 * n0))
                     if cos_sim < -0.5:
                         oscillation_steps += 1
 
-        # Sub-scores (0-100)
-        instruction_alignment = 100.0 if physics.task_success else (
-            58.0 if physics.grasp_achieved else 22.0
-        )
+        # 分维度行为打分（0 ~ 100）
+        if physics.task_success:
+            instruction_alignment = 100.0
+        elif physics.grasp_achieved:
+            instruction_alignment = 58.0
+        else:
+            instruction_alignment = 22.0
         if not physics.task_success and physics.goal_position_error_m < 0.15:
             instruction_alignment += 15.0
 
@@ -210,7 +197,6 @@ class AIEvaluator:
             approach_strategy -= (0.55 - physics.path_efficiency) * 40.0
         approach_strategy = float(np.clip(approach_strategy, 0.0, 100.0))
 
-        # Motion naturalness penalized by excessive jerk (20Hz discrete transitions) and direction reversals
         jerk_penalty = max(0.0, (physics.trajectory_jerk_rms - 120.0) * 0.12)
         osc_penalty = oscillation_steps * 2.5
         motion_naturalness = float(np.clip(95.0 - jerk_penalty - osc_penalty, 0.0, 100.0))
@@ -223,8 +209,8 @@ class AIEvaluator:
             )
         )
 
-        # Failure taxonomy attribution
-        suggestions: List[str] = []
+        # 按优先级判定主失败归因并生成可操作改进建议
+        suggestions = []
         if physics.task_success and physics.collision_count == 0:
             category = FailureCategory.SUCCESS
             diagnosis = (
@@ -233,9 +219,7 @@ class AIEvaluator:
             )
         elif physics.collision_count > 0 and (not physics.task_success or physics.collision_count >= 3):
             category = FailureCategory.COLLISION_APPROACH
-            diagnosis = (
-                f"发生 {physics.collision_count} 次环境/障碍物碰撞，说明接近或搬运阶段高度规划余量不足。"
-            )
+            diagnosis = f"发生 {physics.collision_count} 次环境/障碍物碰撞，说明接近或搬运阶段高度规划余量不足。"
             suggestions.append("在 Pre-Grasp 与 Transfer 阶段提高安全抬升高度（clearance >= obstacle_top + 0.08 m）。")
         elif max_ik_res > 0.025:
             category = FailureCategory.KINEMATIC_UNREACHABLE
@@ -263,9 +247,7 @@ class AIEvaluator:
             suggestions.append("调优状态机切换阈值并增加到位滞回控制（hysteresis）避免震荡。")
         else:
             category = FailureCategory.SUCCESS
-            diagnosis = (
-                f"任务基本完成，但过程中存在 {physics.collision_count} 次轻微接触，建议优化避障轨迹。"
-            )
+            diagnosis = f"任务基本完成，但过程中存在 {physics.collision_count} 次轻微接触，建议优化避障轨迹。"
             suggestions.append("优化路径曲率与障碍物周围安全包络。")
 
         if physics.trajectory_jerk_rms > 250.0:
@@ -301,11 +283,15 @@ class AIEvaluator:
         )
 
 
-def compute_composite_score(physics: PhysicsMetrics, ai_eval: AIEvaluationResult) -> float:
-    """Fuse deterministic Layer-1 physics metrics and Layer-2 AI semantic rubric into [0, 100]."""
-    success_term = 40.0 if physics.task_success else max(0.0, 15.0 - physics.goal_position_error_m * 40.0)
+def compute_composite_score(physics, ai_eval):
+    """融合 Layer 1 确定性物理指标（70%）与 Layer 2 AI 语义评分（30%）得到总分 [0, 100]。"""
+    if physics.task_success:
+        success_term = 40.0
+    else:
+        success_term = max(0.0, 15.0 - physics.goal_position_error_m * 40.0)
     efficiency_term = 12.0 * physics.path_efficiency
     smoothness_term = 8.0 * float(np.exp(-max(0.0, physics.trajectory_jerk_rms - 100.0) / 300.0))
     safety_term = max(0.0, 10.0 - physics.collision_count * 3.5 - physics.joint_limit_violations * 2.0)
     ai_term = 0.30 * ai_eval.overall_score
-    return round(float(np.clip(success_term + efficiency_term + smoothness_term + safety_term + ai_term, 0.0, 100.0)), 2)
+    total = success_term + efficiency_term + smoothness_term + safety_term + ai_term
+    return round(float(np.clip(total, 0.0, 100.0)), 2)

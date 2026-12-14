@@ -1,3 +1,6 @@
+"""本地通信桥、TCP 跨进程通信桥与飞行记录仪断点回放单元测试。"""
+
+import os
 import numpy as np
 
 from simeval_robo.backends.kinematic_local import KinematicLocalBackend
@@ -9,6 +12,7 @@ from simeval_robo.recorder import load_trajectory, replay_from_step, save_trajec
 
 
 def test_local_bridge_closed_loop_pick_and_place():
+    """验证进程内通信桥驱动基线策略完成标准抓取放置闭环。"""
     sc = ScenarioConfig(
         name="local_pick_place",
         instruction="Pick and place cube",
@@ -22,12 +26,13 @@ def test_local_bridge_closed_loop_pick_and_place():
     policy = BaselineIKPickPlacePolicy()
 
     traj = bridge.run_episode(backend, sc, policy, record_snapshots=True)
-    assert traj.task_success, f"Expected success, got reason={traj.terminated_reason}"
+    assert traj.task_success, f"预期成功，实际终止原因={traj.terminated_reason}"
     final_obj = np.asarray(traj.records[-1].ground_truth.object_pos)
     assert np.linalg.norm(final_obj - np.asarray(sc.goal_pos)) <= sc.goal_tolerance_m
 
 
 def test_socket_tcp_bridge_and_flight_recorder_replay(tmp_path):
+    """验证 TCP 通信桥闭环以及从回合中段快照确定性复现最终位置。"""
     sc = ScenarioConfig(
         name="socket_pick_place",
         instruction="Pick and place over TCP",
@@ -43,12 +48,12 @@ def test_socket_tcp_bridge_and_flight_recorder_replay(tmp_path):
     traj = bridge.run_episode(backend, sc, policy, record_snapshots=True)
     assert traj.task_success
 
-    rec_file = tmp_path / "episode.json"
+    rec_file = os.path.join(str(tmp_path), "episode.json")
     save_trajectory(traj, rec_file)
     loaded = load_trajectory(rec_file)
     assert len(loaded.records) == len(traj.records)
 
-    # Replay deterministically from mid-episode snapshot
+    # 从中间帧快照恢复并重放，最终物体坐标应与原轨迹一致
     mid = len(loaded.records) // 2
     replayed = replay_from_step(KinematicLocalBackend(), loaded, start_step=mid)
     assert replayed.task_success

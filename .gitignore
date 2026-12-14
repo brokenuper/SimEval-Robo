@@ -32,6 +32,7 @@ htmlcov/
 
 # Generated evaluation output (keep checked-in demo results)
 /outputs/latest/
+/outputs/isaac_*
 
 # ROS 2 / colcon build artifacts
 /ros2_ws/build/

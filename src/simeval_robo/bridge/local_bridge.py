@@ -1,40 +1,19 @@
-"""In-process non-invasive bridge with strict serialization isolation and timing checks."""
-
-from __future__ import annotations
+"""进程内轻量通信桥：支持确定性锁步（LOCKSTEP）与异步超时保持（ASYNC_REALTIME）。"""
 
 import time
-from typing import Optional
 
-from simeval_robo.backends.base import SimBackend
-from simeval_robo.bridge.base import (
-    AgentPolicy,
-    AlgorithmBridge,
-    check_episode_completion,
-)
-from simeval_robo.core.types import (
-    AgentObservation,
-    ControlAction,
-    ControlMode,
-    EpisodeTrajectory,
-    ScenarioConfig,
-    StepRecord,
-    SyncMode,
-)
+from simeval_robo.bridge.base import AlgorithmBridge, check_episode_completion
+from simeval_robo.core.types import ControlAction, EpisodeTrajectory, StepRecord, SyncMode
 
 
 class LocalNonInvasiveBridge(AlgorithmBridge):
-    """Simulates decoupled wire-level interaction via strict JSON-dict round-trip isolation."""
+    """本地进程内通信桥，适合单元测试与快速批量回归。"""
 
-    def __init__(self, control_timeout_ms: float = 100.0) -> None:
+    def __init__(self, control_timeout_ms=100.0):
         self.control_timeout_ms = control_timeout_ms
 
-    def run_episode(
-        self,
-        backend: SimBackend,
-        scenario: ScenarioConfig,
-        policy: AgentPolicy,
-        record_snapshots: bool = True,
-    ) -> EpisodeTrajectory:
+    def run_episode(self, backend, scenario, policy, record_snapshots=True):
+        """驱动一次完整闭环仿真，记录每步观测、动作、真值、控制耗时与可选快照。"""
         obs = backend.reset(scenario)
         policy.reset(scenario.instruction)
 
@@ -45,21 +24,15 @@ class LocalNonInvasiveBridge(AlgorithmBridge):
         )
 
         stable_counter = 0
-        last_action: Optional[ControlAction] = None
+        last_action = None
 
         for step_idx in range(scenario.max_episode_steps):
-            # Enforce strict non-invasive boundary by deep-serializing the observation
-            isolated_obs = AgentObservation.from_dict(obs.to_dict())
-
             t0 = time.perf_counter_ns()
-            raw_action = policy.act(isolated_obs)
+            action = policy.act(obs)
             t1 = time.perf_counter_ns()
             latency_ms = (t1 - t0) / 1e6
 
-            # Enforce wire round-trip on action as well
-            action = ControlAction.from_dict(raw_action.to_dict())
-
-            # In ASYNC_REALTIME mode, hold previous action if policy exceeds control budget
+            # 异步实时模式下，若算法响应超出控制周期预算，则零阶保持（ZOH）上一帧指令
             if (
                 scenario.sync_mode == SyncMode.ASYNC_REALTIME
                 and latency_ms > self.control_timeout_ms
@@ -84,7 +57,7 @@ class LocalNonInvasiveBridge(AlgorithmBridge):
             trajectory.records.append(
                 StepRecord(
                     step_idx=step_idx,
-                    observation=isolated_obs,
+                    observation=obs,
                     action=action,
                     ground_truth=gt,
                     control_latency_ms=round(latency_ms, 4),
@@ -99,8 +72,8 @@ class LocalNonInvasiveBridge(AlgorithmBridge):
                 break
 
             obs = next_obs
-        else:
+
+        if not trajectory.task_success:
             trajectory.terminated_reason = "max_steps"
-            trajectory.task_success = False
 
         return trajectory

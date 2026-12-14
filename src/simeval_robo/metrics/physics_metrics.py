@@ -1,14 +1,12 @@
-"""Layer 1: Deterministic physics, kinematics, and control-quality metrics."""
-
-from __future__ import annotations
+"""Layer 1 确定性物理与控制质量指标计算模块。"""
 
 import numpy as np
 
-from simeval_robo.core.types import EpisodeTrajectory, PhysicsMetrics
+from simeval_robo.core.types import PhysicsMetrics
 
 
-def compute_physics_metrics(trajectory: EpisodeTrajectory) -> PhysicsMetrics:
-    """Compute deterministic Layer-1 evaluation metrics from an EpisodeTrajectory."""
+def compute_physics_metrics(trajectory):
+    """根据完整回合轨迹计算物理真值指标（误差、抓取稳定性、路径效率、Jerk 与延迟）。"""
     records = trajectory.records
     scenario = trajectory.scenario
 
@@ -38,9 +36,8 @@ def compute_physics_metrics(trajectory: EpisodeTrajectory) -> PhysicsMetrics:
     final_obj = obj_positions[-1]
     goal_error_m = float(np.linalg.norm(final_obj - goal_pos))
 
-    # Grasp stability & premature/in-flight drop detection
-    grasp_flags = [r.ground_truth.is_grasped for r in records]
-    grasp_achieved = any(grasp_flags)
+    # 统计抓取成功状态及搬运中途掉落次数（距目标较远时脱离夹爪视为掉落）
+    grasp_achieved = any(r.ground_truth.is_grasped for r in records)
     drop_count = 0
     for i in range(1, len(records)):
         if records[i - 1].ground_truth.is_grasped and not records[i].ground_truth.is_grasped:
@@ -54,7 +51,7 @@ def compute_physics_metrics(trajectory: EpisodeTrajectory) -> PhysicsMetrics:
     else:
         grasp_stability_score = float(np.clip(100.0 - drop_count * 35.0 - total_slip * 500.0, 0.0, 100.0))
 
-    # Path length and efficiency
+    # 末端实际轨迹长度与参考最优路径长度比值
     if len(eef_positions) >= 2:
         diffs = np.diff(eef_positions, axis=0)
         traj_len = float(np.sum(np.linalg.norm(diffs, axis=1)))
@@ -71,7 +68,7 @@ def compute_physics_metrics(trajectory: EpisodeTrajectory) -> PhysicsMetrics:
     )
     path_efficiency = float(np.clip(opt_len / max(traj_len, 1e-4), 0.0, 1.0))
 
-    # Jerk RMS (3rd derivative of EEF position)
+    # 末端位置三阶差分均方根（Jerk RMS），衡量轨迹平滑度与机械冲击
     dt = max(scenario.dt_ctrl, 1e-4)
     if len(eef_positions) >= 4:
         vel = np.diff(eef_positions, axis=0) / dt

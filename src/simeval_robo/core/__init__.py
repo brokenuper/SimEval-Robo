@@ -1,4 +1,4 @@
-"""Core package exports."""
+"""核心数据结构导出模块。"""
 
 from simeval_robo.core.types import (
     AgentObservation,
